@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int            @id @default(autoincrement())
+  firstName      String
+  lastName       String
+  username       String         @unique
+  password       String
+  bio            String?
+  profileImage   String?
+  messages       Message[]
+  ownedChatRooms ChatRoom[]     @relation("ChatRoomOwner")
+  chatRooms      UserChatRoom[]
+  createdAt      DateTime       @default(now())
+}
+
+model ChatRoom {
+  id        Int            @id @default(autoincrement())
+  name      String? // Null for 1-1, non-null for group
+  isGroup   Boolean        @default(false)
+  ownerId   Int? // Only set if isGroup = true
+  owner     User?          @relation("ChatRoomOwner", fields: [ownerId], references: [id])
+  users     UserChatRoom[]
+  messages  Message[]
+  createdAt DateTime       @default(now())
+}
+
+model UserChatRoom {
+  id         Int      @id @default(autoincrement())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  chatRoom   ChatRoom @relation(fields: [chatRoomId], references: [id])
+  chatRoomId Int
+  joinedAt   DateTime @default(now())
+
+  @@unique([userId, chatRoomId])
+}
+
+model Message {
+  id         Int      @id @default(autoincrement())
+  content    String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  chatRoom   ChatRoom @relation(fields: [chatRoomId], references: [id])
+  chatRoomId Int
+}
