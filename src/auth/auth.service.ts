@@ -1,36 +1,46 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { UserService } from '../user/user.service';
-import { LoginDto } from './dto/login.dto';
-import * as bcrypt from 'bcrypt';
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { OtpService } from '../otp/otp.service';  // Inject OTP Service
+import { UserService } from '../user/user.service';  // Inject UserService
+import { CreateUserDto } from '../user/dto/create-user.dto';  // CreateUser DTO
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly userService: UserService,
-    private readonly jwtService: JwtService,
+    private readonly otpService: OtpService,
   ) {}
 
-  async validateUser(username: string, password: string) {
-    const user = await this.userService.findByUsername(username);
-    if (user && await bcrypt.compare(password, user.password)) {
-      // Return user object without password
-      const { password, ...result } = user;
-      return result;
+  // Send OTP to the phone number
+  async sendOtp(phoneNumber: string) {
+    try {
+      // Send OTP via MessageWay
+      await this.otpService.sendOtp(phoneNumber);  // Send OTP via your OTP service
+      return { message: 'OTP sent successfully' };
+    } catch (error) {
+      throw new BadRequestException('Failed to send OTP');
     }
-    return null;
   }
 
-  async login(dto: LoginDto) {
-    const user = await this.userService.findByUsername(dto.username);
-    if (!user || !(await bcrypt.compare(dto.password, user.password))) {
-      throw new UnauthorizedException('Invalid credentials');
+  // Verify OTP and register/login user
+  async authenticate(dto: CreateUserDto | { phoneNumber: string; otpCode: string }) {
+    const { phoneNumber, otpCode } = dto;
+
+    let user = await this.userService.findByPhoneNumber(phoneNumber);
+
+    if (!user) {
+      const createUserDto = dto as CreateUserDto;  // Cast to CreateUserDto
+      user = await this.userService.createUser(createUserDto);
     }
-    const payload = { sub: user.id, username: user.username };
+
+    // Verify OTP
+    const otpValid = await this.otpService.verifyOtp(phoneNumber, otpCode);
+    if (!otpValid) {
+      throw new BadRequestException('Invalid OTP');
+    }
+
     return {
-      access_token: this.jwtService.sign(payload),
-      user: { id: user.id, username: user.username, firstName: user.firstName, lastName: user.lastName },
+      message: 'User logged in successfully or registered',
+      user,
     };
   }
 }
-

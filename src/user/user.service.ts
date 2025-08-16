@@ -1,37 +1,66 @@
-import { Injectable, ConflictException } from '@nestjs/common';
-import { UserRepository } from './user.repository';
+import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { OtpService } from '../otp/otp.service';
 import { CreateUserDto } from './dto/create-user.dto';
-import * as bcrypt from 'bcrypt';
-import { User } from '@prisma/client';
+import { UserRepository } from './user.repository';
+import { Prisma, User } from '@prisma/client';  // Prisma types
+import { LoginDto } from 'src/auth/dto/login.dto';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly otpService: OtpService,  // Inject OTP Service
+  ) {}
 
-  async findByUsername(username: string): Promise<User | null> {
-    return this.userRepository.findByUsername(username);
+  // Create user with just phone number and OTP
+  async createUser(dto: CreateUserDto): Promise<User> {
+    // Check if the phone number already exists
+    const existingUser = await this.userRepository.findByPhoneNumber(dto.phoneNumber);
+    if (existingUser) {
+      throw new ConflictException('Phone number already registered');
+    }
+
+    // Create the user with phone number and OTP code
+    const userData: Prisma.UserCreateInput = {
+      phoneNumber: dto.phoneNumber,
+      otpCode: dto.otpCode,
+      firstName: dto.firstName ?? null,   // Nullable if undefined
+      lastName: dto.lastName ?? null,     // Nullable if undefined
+      username: dto.username ?? null,     // Nullable if undefined
+      bio: dto.bio ?? null,               // If undefined, set to null
+      profileImage: dto.profileImage ?? null, // If undefined, set to null
+    };
+
+    return this.userRepository.createUser(userData);
   }
 
+  // Register user with OTP verification
   async register(dto: CreateUserDto) {
-    const exists = await this.userRepository.findByUsername(dto.username);
-    if (exists) throw new ConflictException('Username already taken');
+    const { phoneNumber, otpCode } = dto;
 
-    const hash = await bcrypt.hash(dto.password, 10);
-    return this.userRepository.createUser({
-      firstName: dto.firstName,
-      lastName: dto.lastName,
-      username: dto.username,
-      password: hash,
-      bio: dto.bio,
-      profileImage: dto.profileImage,
-      // createdAt is auto-set, don’t include id or createdAt!
-    });
+    // Verify OTP first
+    const otpValid = await this.otpService.verifyOtp(phoneNumber, otpCode);
+    if (!otpValid) {
+      throw new ConflictException('Invalid OTP code');
+    }
+
+    // Check if phone number already exists
+    const existingUser = await this.userRepository.findByPhoneNumber(phoneNumber);
+    if (existingUser) {
+      throw new ConflictException('Phone number already registered');
+    }
+
+    // Create the user with just phone number and OTP
+    return this.createUser(dto);
   }
 
-  async validateUser(username: string, password: string) {
-    const user = await this.userRepository.findByUsername(username);
-    if (!user) return null;
-    const isMatch = await bcrypt.compare(password, user.password);
-    return isMatch ? user : null;
+  // Find user by phone number
+  async findByPhoneNumber(phoneNumber: string): Promise<User | null> {
+    return this.userRepository.findByPhoneNumber(phoneNumber);
+  }
+
+  // Update user profile (after registration)
+  async updateUserProfile(userId: number, profileData: Prisma.UserUpdateInput): Promise<User> {
+    return this.userRepository.updateUser(userId, profileData);
   }
 }

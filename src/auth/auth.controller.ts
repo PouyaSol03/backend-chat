@@ -1,13 +1,20 @@
 import { Controller, Post, Body } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { LoginDto } from './dto/login.dto';
+import { CreateUserDto } from '../user/dto/create-user.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  // Send OTP to phone number
+  @Post('send-otp')
+  async sendOtp(@Body('phoneNumber') phoneNumber: string) {
+    return this.authService.sendOtp(phoneNumber);
+  }
+
+  // Register or Login user
+  @Post('authenticate')
+  async authenticate(@Body() dto: CreateUserDto) {
+    return this.authService.authenticate(dto);
   }
 }

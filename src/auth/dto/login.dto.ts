@@ -1,9 +1,9 @@
-import { IsString } from 'class-validator';
+import { IsString, IsPhoneNumber } from 'class-validator';
 
 export class LoginDto {
-  @IsString()
-  username: string;
+  @IsPhoneNumber()
+  phoneNumber: string;  // User's phone number
 
   @IsString()
-  password: string;
+  otpCode: string;  // OTP code entered by user
 }

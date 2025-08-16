@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
 import { MessageModule } from './message/message.module';
 import { WsModule } from './ws/ws.module';
+import { OtpModule } from './otp/otp.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { WsModule } from './ws/ws.module';
     ChatModule,
     MessageModule,
     WsModule,
+    OtpModule,
   ],
   controllers: [AppController],
   providers: [AppService],

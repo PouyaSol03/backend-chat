@@ -9,15 +9,16 @@ datasource db {
 
 model User {
   id             Int            @id @default(autoincrement())
-  firstName      String
-  lastName       String
-  username       String         @unique
-  password       String
-  bio            String?
-  profileImage   String?
-  messages       Message[]
-  ownedChatRooms ChatRoom[]     @relation("ChatRoomOwner")
-  chatRooms      UserChatRoom[]
+  firstName      String?        // Nullable in case user doesn't fill it initially
+  lastName       String?        // Nullable in case user doesn't fill it initially
+  username       String?        @unique // Nullable initially for registration
+  phoneNumber    String         @unique  // Phone number should be unique
+  otpCode        String?        // Nullable since OTP will be used temporarily
+  bio            String?        // Nullable bio
+  profileImage   String?        // Nullable profile image
+  messages       Message[]      // One-to-many relation with Message
+  ownedChatRooms ChatRoom[]     @relation("ChatRoomOwner") // One-to-many relation with ChatRoom
+  chatRooms      UserChatRoom[] // Many-to-many relation with ChatRoom
   createdAt      DateTime       @default(now())
 }
 
